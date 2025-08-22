@@ -63,7 +63,10 @@ Copy code
 pip install -r requirements.txt
 Ställ in miljövariabler:
 
-Skapa en fil .env och lägg till din OpenAI API-nyckel:
+Skapa en fil .env genom att kopiera från .env.example:
+`cp .env.example .env`
+
+Öppna sedan .env-filen och lägg till din OpenAI API-nyckel:
 
 makefile
 Copy code

@@ -1,7 +1,7 @@
 import os
 import pandas as pd
 import openai
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, request, send_from_directory
 
 # Skapa Flask-applikationen
 app = Flask(__name__)
@@ -15,6 +15,15 @@ except FileNotFoundError:
 # Konfigurera OpenAI API-nyckel
 # Notera: Förutsätter att OPENAI_API_KEY är satt som en miljövariabel
 openai.api_key = os.getenv("OPENAI_API_KEY")
+
+# Routes for serving the frontend
+@app.route('/')
+def serve_index():
+    return send_from_directory('.', 'index.html')
+
+@app.route('/<path:path>')
+def serve_static(path):
+    return send_from_directory('.', path)
 
 # API-endpoint för att hämta all spelardata
 @app.route('/api/players', methods=['GET'])
@@ -46,7 +55,7 @@ def download_csv():
 # API-endpoint för att ställa frågor till AI-modellen
 @app.route('/api/ask', methods=['POST'])
 def ask_ai():
-    if not openai.api_key:
+    if not openai.api_key or openai.api_key == "DUMMY_KEY":
         return jsonify({"error": "OpenAI API key is not configured."}), 500
 
     data = request.get_json()
@@ -57,25 +66,26 @@ def ask_ai():
 
     try:
         # Skapa en kontext med spelardata för att ge AI:n bättre information
-        # Vi använder en mindre del av datan för att hålla nere kostnaden
         player_data_sample = df.head().to_string()
 
-        prompt = f"""
-        You are an expert Fantasy Premier League analyst. Based on the following data sample and your general knowledge, answer the user's question.
+        messages = [
+            {
+                "role": "system",
+                "content": "You are an expert Fantasy Premier League analyst."
+            },
+            {
+                "role": "user",
+                "content": f"Based on the following data sample and your general knowledge, answer the user's question.\n\nData Sample:\n{player_data_sample}\n\nQuestion: {question}"
+            }
+        ]
 
-        Data Sample:
-        {player_data_sample}
-
-        Question: {question}
-        """
-
-        response = openai.Completion.create(
-            engine="text-davinci-003",
-            prompt=prompt,
+        response = openai.ChatCompletion.create(
+            model="gpt-3.5-turbo",
+            messages=messages,
             max_tokens=150
         )
 
-        answer = response.choices[0].text.strip()
+        answer = response.choices[0].message['content'].strip()
         return jsonify({"answer": answer})
 
     except Exception as e:
