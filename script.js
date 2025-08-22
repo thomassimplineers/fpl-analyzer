@@ -1,52 +1,70 @@
 document.addEventListener('DOMContentLoaded', () => {
-    const taskForm = document.getElementById('task-form');
-    const taskInput = document.getElementById('task-input');
-    const taskList = document.getElementById('task-list');
+    const downloadButton = document.getElementById('download-button');
+    const askButton = document.getElementById('ask-button');
+    const questionInput = document.getElementById('question-input');
+    const answerOutput = document.getElementById('answer-output');
 
-    // Hämta uppgifter från LocalStorage
-    const getTasks = () => {
-        const tasks = localStorage.getItem('tasks');
-        return tasks ? JSON.parse(tasks) : [];
-    };
+    // Funktion för att hämta spelardata från backend
+    async function fetchPlayerData() {
+        try {
+            // Använd en relativ sökväg för API-anropet
+            const response = await fetch('/api/players');
 
-    // Spara uppgifter till LocalStorage
-    const saveTasks = (tasks) => {
-        localStorage.setItem('tasks', JSON.stringify(tasks));
-    };
+            // Kontrollera om anropet lyckades
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
 
-    // Lägg till uppgift i DOM och spara
-    const addTask = (task) => {
-        const li = document.createElement('li');
-        li.textContent = task;
-        li.addEventListener('click', () => {
-            li.classList.toggle('done');
-        });
+            const players = await response.json();
 
-        const deleteButton = document.createElement('button');
-        deleteButton.textContent = 'Ta bort';
-        deleteButton.addEventListener('click', () => {
-            taskList.removeChild(li);
-            const tasks = getTasks().filter(t => t !== task);
-            saveTasks(tasks);
-        });
+            // Visa ett meddelande med antalet spelare som har laddats
+            answerOutput.textContent = `${players.length} players loaded successfully. Ready to analyze.`;
 
-        li.appendChild(deleteButton);
-        taskList.appendChild(li);
-    };
-
-    // Rendera alla uppgifter
-    getTasks().forEach(addTask);
-
-    // Lägg till ny uppgift via formuläret
-    taskForm.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const task = taskInput.value.trim();
-        if (task) {
-            addTask(task);
-            const tasks = getTasks();
-            tasks.push(task);
-            saveTasks(tasks);
-            taskInput.value = '';
+            return players;
+        } catch (error) {
+            // Visa ett felmeddelande om något går fel
+            answerOutput.textContent = 'Failed to load player data. Please try again later.';
+            console.error('Error fetching player data:', error);
         }
+    }
+
+    // Hämta spelardata när sidan laddas
+    fetchPlayerData();
+
+    // Event listener för "Fråga AI"-knappen
+    askButton.addEventListener('click', async () => {
+        const question = questionInput.value.trim();
+        if (question) {
+            answerOutput.textContent = 'Asking the AI...';
+            try {
+                const response = await fetch('/api/ask', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ question: question })
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
+                }
+
+                const data = await response.json();
+                answerOutput.textContent = data.answer;
+
+            } catch (error) {
+                answerOutput.textContent = `Error: ${error.message}`;
+                console.error('Error asking AI:', error);
+            }
+        } else {
+            answerOutput.textContent = 'Please enter a question.';
+        }
+    });
+
+    // Event listener för nedladdningsknappen
+    downloadButton.addEventListener('click', () => {
+        // Använd en relativ sökväg för att ladda ner filen
+        window.location.href = '/api/download_csv';
     });
 });
